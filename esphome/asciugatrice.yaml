@@ -92,13 +92,16 @@ text_sensor:
         name: Stato                    # state
         lambda: return std::to_string(x[0]);
         filters:
+          # 12 = sent every ~30 s in every state, 41 = door change: not real states
+          # 12 = ripetuto ogni 30 s in ogni stato, 41 = cambio porta: non sono stati veri
+          - lambda: |-
+              if (x == "12" || x == "41") return {};
+              return x;
           - map:
             - 2 -> Dopo fine ciclo
-            - 12 -> Pronta o in pausa
             - 20 -> Spenta
             - 22 -> In funzione
             - 23 -> Fine ciclo
-            - 41 -> Pausa o porta aperta
             - 46 -> Avvio accettato
   - platform: bshdbus
     dest: 0x21
@@ -123,10 +126,11 @@ text_sensor:
           - map:
             - 1 -> In funzione
             - 3 -> Pronta all avvio
-            - 4 -> Ciclo terminato
+            - 4 -> Pannello in standby
             - 35 -> Avviata
             - 36 -> Avvio accettato
             - 37 -> Spenta
+            - 46 -> Pannello attivo
   - platform: bshdbus
     dest: 0x21
     command: 0x1007

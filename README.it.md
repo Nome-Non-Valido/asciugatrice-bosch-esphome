@@ -39,14 +39,19 @@ Ricavati confrontando il registro di ESPHome con quello che faceva l'asciugatric
 | Byte 0 | Stato |
 | --- | --- |
 | 2 | Dopo fine ciclo |
-| 12 | Pronta o in pausa |
 | 20 | Spenta |
 | 22 | In funzione |
 | 23 | Fine ciclo |
-| 41 | Pausa o porta aperta |
 | 46 | Avvio accettato |
 
 Byte 1: **3** = porta aperta, **6** = porta chiusa.
+
+Due valori **non sono stati veri** e nella configurazione vengono ignorati (verificato nei registri dall'11/12/2026):
+
+- **12**: arriva circa 30 secondi dopo ogni altro valore, in qualunque stato, anche ad asciugatrice in funzione;
+- **41**: arriva solo quando si apre o si chiude la porta, insieme al byte 1 della porta.
+
+Altri valori visti ma non ancora capiti: 48 (all'accensione e dopo l'apertura della porta), 15 e 32.
 
 ### `dest 0x11`, `cmd 0x1001`: avvio (byte 0)
 
@@ -54,10 +59,11 @@ Byte 1: **3** = porta aperta, **6** = porta chiusa.
 | --- | --- |
 | 1 | In funzione |
 | 3 | Pronta all'avvio |
-| 4 | Ciclo terminato |
+| 4 | Pannello in standby: arriva 5 minuti dopo l'ultima attività, **anche senza nessun ciclo**. Non è la fine del ciclo. |
 | 35 | Avviata |
 | 36 | Avvio accettato (anche durante l'avvio posticipato) |
 | 37 | Spenta |
+| 46 | Arriva un secondo prima del 4 (significato da confermare) |
 
 ### `dest 0x21`, `cmd 0x1002`: tempo residuo
 
@@ -74,6 +80,7 @@ Byte 0 e 1 = secondi (alto, basso). Diviso per 60 = minuti. Durante l'avvio post
 | 11 | Asciugatura |
 | 12 | Stiro raggiunto |
 | 13 | Armadio raggiunto |
+| 14 | Arriva nello stesso secondo di "Finito" (significato da confermare) |
 
 ### `dest 0x21`, `cmd 0x1007`: guasto (byte 1)
 
@@ -107,9 +114,12 @@ Il guasto arriva **qualche secondo dopo** la fase "Finito": conviene aspettare u
 
 Opzioni nello stesso messaggio: **byte 1** = durata dell'antipiega in minuti; **byte 3** × 100 = giri della centrifuga impostati; **(byte 4 − 6) / 2** = livello di asciugatura.
 
+Questi risultati coincidono con quelli trovati da un altro utente su un'asciugatrice Constructa simile (scheda EPT58131): [discussione #148 di hn/bsh-home-appliances](https://github.com/hn/bsh-home-appliances/discussions/148).
+
 ## Cosa ho imparato (utile per l'automazione)
 
 - **Avvio posticipato**: l'asciugatrice resta in "Avvio accettato" anche per ore. Se un automatismo le toglie corrente in quel momento, il programma si ferma: serve leggere lo stato dall'ESP prima di spegnere.
+- **Fine ciclo**: va letta dalla Fase (5 o 7), non dall'Avvio 4, che è solo lo standby del pannello.
 - **Antipiega** ("Stira meno"): dopo "Finito" il cestello continua a girare a intervalli, con Avvio ancora "In funzione", fino a 150 minuti. Il bus non lo segnala in modo diretto.
 - **Riasciugatura**: a volte dopo l'antipiega torna in fase "Asciugatura" (biancheria ancora umida). Un ciclo è arrivato a durare 8 ore: la causa probabile è il filtro dello scambiatore sporco.
 - **Porta aperta** a ciclo in corso: il ciclo va fatto ripartire a mano.

@@ -40,14 +40,19 @@ Found by comparing the ESPHome log with what the dryer was doing (programs, door
 | Byte 0 | State |
 | --- | --- |
 | 2 | After end of cycle |
-| 12 | Ready or paused |
 | 20 | Off |
 | 22 | Running |
 | 23 | End of cycle |
-| 41 | Paused or door open |
 | 46 | Start accepted |
 
 Byte 1: **3** = door open, **6** = door closed.
+
+Two values are **not real states** and are ignored by the configuration (verified in the logs on 11/12/2026):
+
+- **12**: sent about 30 seconds after any other value, in every state, even while the dryer is running;
+- **41**: sent only when the door is opened or closed, together with the door byte.
+
+Other values seen but not yet understood: 48 (at power-on and after opening the door), 15 and 32.
 
 ### `dest 0x11`, `cmd 0x1001`: start/run (byte 0)
 
@@ -55,10 +60,11 @@ Byte 1: **3** = door open, **6** = door closed.
 | --- | --- |
 | 1 | Running |
 | 3 | Ready to start |
-| 4 | Cycle finished |
+| 4 | Panel standby: sent 5 minutes after the last activity, **even with no cycle**. It is not the end of the cycle. |
 | 35 | Started |
 | 36 | Start accepted (also during delayed start) |
 | 37 | Off |
+| 46 | Sent one second before 4 (meaning to be confirmed) |
 
 ### `dest 0x21`, `cmd 0x1002`: remaining time
 
@@ -75,6 +81,7 @@ Bytes 0 and 1 = seconds (high, low). Divide by 60 for minutes. During delayed st
 | 11 | Drying |
 | 12 | Iron dry reached |
 | 13 | Cupboard dry reached |
+| 14 | Sent in the same second as "Finished" (meaning to be confirmed) |
 
 ### `dest 0x21`, `cmd 0x1007`: fault (byte 1)
 
@@ -108,9 +115,12 @@ The fault arrives **a few seconds after** the "Finished" phase: wait about ten s
 
 Options in the same message: **byte 1** = anti-crease duration in minutes; **byte 3** × 100 = spin speed set; **(byte 4 − 6) / 2** = drying level.
 
+These results match those found by another user on a similar Constructa dryer (EPT58131 board): [hn/bsh-home-appliances discussion #148](https://github.com/hn/bsh-home-appliances/discussions/148).
+
 ## Lessons learned (useful for automation)
 
 - **Delayed start**: the dryer stays in "Start accepted" even for hours. If an automation cuts the power then, the program stops: read the state from the ESP before switching off.
+- **End of cycle**: read it from the Phase (5 or 7), not from start/run value 4, which is only the panel going to standby.
 - **Anti-crease** ("Less ironing"): after "Finished" the drum keeps turning at intervals, with start/run still "Running", for up to 150 minutes. The bus does not report it directly.
 - **Re-drying**: sometimes after the anti-crease phase it goes back to "Drying" (laundry still damp). One cycle lasted 8 hours: the likely cause is a dirty heat-exchanger filter.
 - **Door opened** during a cycle: the cycle must be restarted by hand.
