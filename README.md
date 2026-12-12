@@ -52,7 +52,9 @@ Two values are **not real states** and are ignored by the configuration (verifie
 - **12**: sent about 30 seconds after any other value, in every state, even while the dryer is running;
 - **41**: sent only when the door is opened or closed, together with the door byte.
 
-Other values seen but not yet understood: 48 (at power-on and after opening the door), 15 and 32.
+- **48**: sent after a **power cut** (also a very short one) and at power-on: the program is lost and restarts from the beginning (verified on 12/12/2026 by unplugging the dryer during a cycle).
+
+Other values seen but not yet understood: 15 and 32.
 
 ### `dest 0x11`, `cmd 0x1001`: start/run (byte 0)
 
@@ -122,6 +124,8 @@ These results match those found by another user on a similar Constructa dryer (E
 - **Delayed start**: the dryer stays in "Start accepted" even for hours. If an automation cuts the power then, the program stops: read the state from the ESP before switching off.
 - **End of cycle**: read it from the Phase (5 or 7), not from start/run value 4, which is only the panel going to standby.
 - **Anti-crease** ("Less ironing"): after "Finished" the drum keeps turning at intervals, with start/run still "Running", for up to 150 minutes. The bus does not report it directly.
+- **Pause vs power cut**: opening the door during a cycle and a short power cut both bring start/run back to 3 "Ready to start". After a power cut the status also sends **48** and the remaining time goes back to the full program: the cycle starts again from scratch. With the door the program is kept.
+- **Start and resume** send the same sequence on `0x11/0x1001`: 35 (`23 00`) → 36 (`24 00`) → 1 (`01 00`) "Running". Sending a start command from the ESP has not been tested yet.
 - **Re-drying**: sometimes after the anti-crease phase it goes back to "Drying" (laundry still damp). One cycle lasted 8 hours: the likely cause is a dirty heat-exchanger filter.
 - **Door opened** during a cycle: the cycle must be restarted by hand.
 - On reconnection the ESP sends all values at once: to tell what happened first you need a small time margin (2 seconds).

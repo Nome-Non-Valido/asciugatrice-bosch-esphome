@@ -51,7 +51,9 @@ Due valori **non sono stati veri** e nella configurazione vengono ignorati (veri
 - **12**: arriva circa 30 secondi dopo ogni altro valore, in qualunque stato, anche ad asciugatrice in funzione;
 - **41**: arriva solo quando si apre o si chiude la porta, insieme al byte 1 della porta.
 
-Altri valori visti ma non ancora capiti: 48 (all'accensione e dopo l'apertura della porta), 15 e 32.
+- **48**: arriva dopo un **calo di corrente** (anche brevissimo) e all'accensione: il programma è perso e riparte da capo (verificato il 12/12/2026 staccando la spina durante un ciclo).
+
+Altri valori visti ma non ancora capiti: 15 e 32.
 
 ### `dest 0x11`, `cmd 0x1001`: avvio (byte 0)
 
@@ -121,6 +123,8 @@ Questi risultati coincidono con quelli trovati da un altro utente su un'asciugat
 - **Avvio posticipato**: l'asciugatrice resta in "Avvio accettato" anche per ore. Se un automatismo le toglie corrente in quel momento, il programma si ferma: serve leggere lo stato dall'ESP prima di spegnere.
 - **Fine ciclo**: va letta dalla Fase (5 o 7), non dall'Avvio 4, che è solo lo standby del pannello.
 - **Antipiega** ("Stira meno"): dopo "Finito" il cestello continua a girare a intervalli, con Avvio ancora "In funzione", fino a 150 minuti. Il bus non lo segnala in modo diretto.
+- **Pausa o calo di corrente**: aprire la porta durante il ciclo e un breve calo di corrente riportano entrambi l'Avvio a 3 "Pronta all'avvio". Dopo un calo arriva anche lo Stato **48** e il tempo residuo torna quello del programma intero: il ciclo riparte da zero. Con la porta il programma resta.
+- **Avvio e ripresa** mandano la stessa sequenza su `0x11/0x1001`: 35 (`23 00`) → 36 (`24 00`) → 1 (`01 00`) "In funzione". L'invio di un comando di avvio dall'ESP non è ancora stato provato.
 - **Riasciugatura**: a volte dopo l'antipiega torna in fase "Asciugatura" (biancheria ancora umida). Un ciclo è arrivato a durare 8 ore: la causa probabile è il filtro dello scambiatore sporco.
 - **Porta aperta** a ciclo in corso: il ciclo va fatto ripartire a mano.
 - Alla riconnessione l'ESP rimanda tutti i valori insieme: per capire cosa è successo prima e cosa dopo serve un piccolo margine di tempo (2 secondi).
